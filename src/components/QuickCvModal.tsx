@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Check, Copy, ExternalLink, Mail, Phone, X } from 'lucide-react';
+import { Check, Copy, Download, ExternalLink, Mail, Phone, X } from 'lucide-react';
+import { soundEngine } from '../audio/soundEngine';
 import { EDUCATION, EXPERIENCE, PROFILE, PROJECTS, SKILLS } from '../data/portfolio';
 
 interface QuickCvModalProps {
@@ -31,6 +32,15 @@ export function QuickCvModal({ open, onClose }: QuickCvModalProps) {
             <h2 className="cv-name">{PROFILE.name}</h2>
             <p className="cv-role">{PROFILE.role}</p>
           </div>
+          <a
+            href={PROFILE.cvPdf}
+            download={PROFILE.cvFileName}
+            className="btn-accent-primary cv-download-btn"
+            onClick={() => soundEngine.playSuccess()}
+          >
+            <Download size={15} />
+            <span>Download CV (PDF)</span>
+          </a>
           <button className="modal-close" onClick={onClose} aria-label="Close CV view">
             <X size={18} />
           </button>

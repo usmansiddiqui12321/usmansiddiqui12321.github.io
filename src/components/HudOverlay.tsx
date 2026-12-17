@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronUp,
   Copy,
+  Download,
   ExternalLink,
   FileText,
   Mail,
@@ -201,6 +202,18 @@ export function HudOverlay({
               <FileText size={15} />
               <span>Open Full 2D CV</span>
             </button>
+            <a
+              href={PROFILE.cvPdf}
+              download={PROFILE.cvFileName}
+              className="btn-glass-secondary"
+              onClick={() => {
+                soundEngine.playSuccess();
+                setMobileMenuOpen(false);
+              }}
+            >
+              <Download size={15} />
+              <span>Download CV (PDF)</span>
+            </a>
             <button
               type="button"
               className="btn-glass-secondary"
@@ -239,7 +252,7 @@ export function HudOverlay({
             style={{ opacity: Math.max(0, 1 - scrollProgress / 0.1) }}
           >
             <span className="hero-proof-eyebrow">
-              SOFTWARE ENGINEER LEVEL 2 &middot; 3+ YEARS &middot; 6+ LIVE APPS
+              SOFTWARE ENGINEER LEVEL 2 &middot; 3+ YEARS &middot; 10+ LIVE APPS
             </span>
             <h1 className="open-hero-title">{PROFILE.heroHeadline}</h1>
             <p className="open-hero-sub">{PROFILE.heroSubheadline}</p>
@@ -285,7 +298,7 @@ export function HudOverlay({
               </div>
               <div>
                 <span className="meta-k">Shipped</span>
-                <span className="meta-v">6+ Live Store Apps</span>
+                <span className="meta-v">10+ Live Store Apps</span>
               </div>
               <div>
                 <span className="meta-k">Current Role</span>
@@ -536,6 +549,15 @@ export function HudOverlay({
               <button type="button" className="btn-glass-secondary" onClick={onOpenCv}>
                 Quick CV ↗
               </button>
+              <a
+                href={PROFILE.cvPdf}
+                download={PROFILE.cvFileName}
+                className="btn-glass-secondary"
+                onClick={() => soundEngine.playSuccess()}
+              >
+                <Download size={15} />
+                <span>Download CV</span>
+              </a>
             </div>
           </section>
 

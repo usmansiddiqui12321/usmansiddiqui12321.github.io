@@ -165,6 +165,186 @@ function createSmoothCBracketGeometries({
   return { ribGeo, ledGeo };
 }
 
+/* Builds a clean continuous inverted-U arch extrusion with exact outer/inner bounds */
+function createPortalArchGeometry({
+  outerHalfW,
+  outerTopY,
+  innerHalfW,
+  innerTopY,
+  rOut,
+  rIn,
+  depth,
+  bevel = 0.02,
+  bevelSegments = 6,
+  curveSegments = 48,
+}: {
+  outerHalfW: number;
+  outerTopY: number;
+  innerHalfW: number;
+  innerTopY: number;
+  rOut: number;
+  rIn: number;
+  depth: number;
+  bevel?: number;
+  bevelSegments?: number;
+  curveSegments?: number;
+}) {
+  const oW = outerHalfW - bevel;
+  const oY = outerTopY - bevel;
+  const iW = innerHalfW + bevel;
+  const iY = innerTopY + bevel;
+  const bY = bevel;
+  const ro = Math.max(0.05, rOut - bevel);
+  const ri = Math.max(0.05, rIn + bevel);
+
+  const shape = new THREE.Shape();
+  shape.moveTo(-oW, bY);
+  shape.lineTo(-oW, oY - ro);
+  shape.absarc(-oW + ro, oY - ro, ro, Math.PI, Math.PI / 2, true);
+  shape.lineTo(oW - ro, oY);
+  shape.absarc(oW - ro, oY - ro, ro, Math.PI / 2, 0, true);
+  shape.lineTo(oW, bY);
+  shape.lineTo(iW, bY);
+  shape.lineTo(iW, iY - ri);
+  shape.absarc(iW - ri, iY - ri, ri, 0, Math.PI / 2, false);
+  shape.lineTo(-iW + ri, iY);
+  shape.absarc(-iW + ri, iY - ri, ri, Math.PI / 2, Math.PI, false);
+  shape.lineTo(-iW, bY);
+  shape.closePath();
+
+  const extrudeDepth = Math.max(0.01, depth - bevel * 2);
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: extrudeDepth,
+    bevelEnabled: bevel > 0,
+    bevelThickness: bevel,
+    bevelSize: bevel,
+    bevelSegments,
+    curveSegments,
+  });
+  geo.translate(0, 0, -extrudeDepth / 2);
+  return geo;
+}
+
+/* Multi-layered architectural portal: dark anodized monolith + brushed titanium bezel + cove-lit amber arches */
+function createSmoothPortalGeometries() {
+  const outerShellGeo = createPortalArchGeometry({
+    outerHalfW: 2.42,
+    outerTopY: 4.42,
+    innerHalfW: 1.76,
+    innerTopY: 3.88,
+    rOut: 1.04,
+    rIn: 0.7,
+    depth: 1.18,
+    bevel: 0.06,
+    bevelSegments: 8,
+    curveSegments: 48,
+  });
+
+  const innerCollarGeo = createPortalArchGeometry({
+    outerHalfW: 1.84,
+    outerTopY: 3.96,
+    innerHalfW: 1.68,
+    innerTopY: 3.8,
+    rOut: 0.78,
+    rIn: 0.62,
+    depth: 1.28,
+    bevel: 0.028,
+    bevelSegments: 5,
+    curveSegments: 48,
+  });
+
+  const coveLedGeo = createPortalArchGeometry({
+    outerHalfW: 1.87,
+    outerTopY: 3.99,
+    innerHalfW: 1.825,
+    innerTopY: 3.945,
+    rOut: 0.81,
+    rIn: 0.765,
+    depth: 0.03,
+    bevel: 0.004,
+    bevelSegments: 2,
+    curveSegments: 48,
+  });
+
+  const tunnelRibGeo = createPortalArchGeometry({
+    outerHalfW: 1.7,
+    outerTopY: 3.82,
+    innerHalfW: 1.655,
+    innerTopY: 3.775,
+    rOut: 0.64,
+    rIn: 0.595,
+    depth: 0.032,
+    bevel: 0.005,
+    bevelSegments: 2,
+    curveSegments: 48,
+  });
+
+  return { outerShellGeo, innerCollarGeo, coveLedGeo, tunnelRibGeo };
+}
+
+/* Open-frame inverted-U architectural bollard matching portal style & reference photo */
+function createBollardGeometries() {
+  const outerGeo = createPortalArchGeometry({
+    outerHalfW: 0.138,
+    outerTopY: 0.7,
+    innerHalfW: 0.106,
+    innerTopY: 0.664,
+    rOut: 0.012,
+    rIn: 0.008,
+    depth: 0.112,
+    bevel: 0.005,
+    bevelSegments: 3,
+    curveSegments: 16,
+  });
+
+  const ledGeo = createPortalArchGeometry({
+    outerHalfW: 0.114,
+    outerTopY: 0.672,
+    innerHalfW: 0.084,
+    innerTopY: 0.642,
+    rOut: 0.01,
+    rIn: 0.006,
+    depth: 0.098,
+    bevel: 0.002,
+    bevelSegments: 2,
+    curveSegments: 16,
+  });
+
+  const innerTrimGeo = createPortalArchGeometry({
+    outerHalfW: 0.086,
+    outerTopY: 0.644,
+    innerHalfW: 0.066,
+    innerTopY: 0.622,
+    rOut: 0.007,
+    rIn: 0.005,
+    depth: 0.104,
+    bevel: 0.003,
+    bevelSegments: 2,
+    curveSegments: 16,
+  });
+
+  return { outerGeo, ledGeo, innerTrimGeo };
+}
+
+function createWarmSpillTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const grad = ctx.createRadialGradient(64, 64, 4, 64, 64, 64);
+    grad.addColorStop(0, 'rgba(245, 194, 107, 0.72)');
+    grad.addColorStop(0.42, 'rgba(245, 194, 107, 0.34)');
+    grad.addColorStop(0.75, 'rgba(245, 194, 107, 0.08)');
+    grad.addColorStop(1, 'rgba(245, 194, 107, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 128, 128);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.needsUpdate = true;
+  return tex;
+}
+
 /* Smooth Dusk (#1d283a -> #394b66) to Night (#0B0F17) sky shader with soft circular stars */
 function SkyDome({ nightMix, reducedMotion }: { nightMix: number; reducedMotion: boolean }) {
   const skyMaterial = useMemo(
@@ -303,7 +483,7 @@ function AtmosphereController({ nightMix }: { nightMix: number }) {
     <>
       <fog attach="fog" args={['#273346', 28, 115]} />
       <hemisphereLight ref={hemiRef} args={['#d8e2f0', '#1b2434', 1.45]} />
-      <directionalLight ref={dirRef} position={[16, 26, 28]} intensity={1.35} color="#F2F4F8" />
+      <directionalLight ref={dirRef} position={[6, 26, 28]} intensity={1.35} color="#F2F4F8" />
     </>
   );
 }
@@ -353,9 +533,13 @@ function CameraRig({
     const t = THREE.MathUtils.clamp(scrollProgress, 0, 0.999);
     const aheadT = THREE.MathUtils.clamp(t + 0.06, 0, 1);
 
-    // Dynamically widen FOV on portrait mobile so monument & phones never clip sideways
+    // Dynamically widen FOV on portrait mobile & narrower desktop viewports so monument & phones never clip sideways
     if (camera instanceof THREE.PerspectiveCamera) {
-      const targetFov = isPortrait ? Math.min(68, Math.max(54, 48 / Math.max(0.55, aspect) * 0.72)) : 46;
+      const targetFov = isPortrait
+        ? Math.min(68, Math.max(54, (48 / Math.max(0.55, aspect)) * 0.72))
+        : aspect < 1.5
+          ? THREE.MathUtils.lerp(52, 46, Math.max(0, (aspect - 1.05) / 0.45))
+          : 46;
       if (Math.abs(camera.fov - targetFov) > 0.2) {
         camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 1 - Math.exp(-6 * dt));
         camera.updateProjectionMatrix();
@@ -376,8 +560,16 @@ function CameraRig({
 
     const isEnd = t > 0.93;
     const desiredLookX = isEnd ? px * 0.45 : lookOnCurve.x * 0.45 + px * 0.75;
-    const desiredLookY =
-      (t < 0.1 ? 2.4 + py * 0.2 : isEnd ? 2.95 + py * 0.18 : 2.25 + py * 0.22) + mobileYShift;
+    // Pitch hero view slightly higher on compact-height laptop screens so 3D "M. USMAN" sits cleanly below hero CTAs
+    const compactHeight =
+      !isPortrait && size.height < 840 ? THREE.MathUtils.clamp((840 - size.height) / 200, 0, 1) : 0;
+    const heroLookY = isPortrait ? 2.4 : THREE.MathUtils.lerp(2.75, 3.75, compactHeight);
+    const corridorLookY = isEnd ? 2.95 + py * 0.18 : 2.25 + py * 0.22;
+    const baseLookY =
+      t < 0.12
+        ? THREE.MathUtils.lerp(heroLookY + py * 0.2, corridorLookY, THREE.MathUtils.smoothstep(t, 0.02, 0.12))
+        : corridorLookY;
+    const desiredLookY = baseLookY + mobileYShift;
     const desiredLookZ = isEnd ? -194 : lookOnCurve.z - 8;
 
     lookTarget.current.lerp(new THREE.Vector3(desiredLookX, desiredLookY, desiredLookZ), damp);
@@ -387,13 +579,7 @@ function CameraRig({
   return null;
 }
 
-function EntrancePlaza({
-  isMobile,
-  scrollProgress,
-}: {
-  isMobile: boolean;
-  scrollProgress: number;
-}) {
+function EntrancePlaza({ isMobile }: { isMobile: boolean }) {
   const skyline: [number, number, number, number, number, number][] = [
     [-22, 2.5, -24, 5.8, 5.0, 4],
     [-14, 3.0, -28, 6.4, 6.0, 5],
@@ -401,11 +587,16 @@ function EntrancePlaza({
     [24, 2.4, -23, 5.6, 4.8, 4],
   ];
 
+  const { outerShellGeo, innerCollarGeo, coveLedGeo, tunnelRibGeo } = useMemo(
+    () => createSmoothPortalGeometries(),
+    []
+  );
+  const bollardGeos = useMemo(() => createBollardGeometries(), []);
+  const warmSpillTex = useMemo(() => createWarmSpillTexture(), []);
+
   // Tighten horizontal letter spread slightly on mobile so full "M. USMAN [ ] SIDDIQUI" fits edge-to-edge
   const textScale = isMobile ? 0.72 : 1;
   const textX = isMobile ? 6.15 : 8.35;
-  // Smoothly dissolve vestibule slats as you approach the gate
-  const slatOpacity = 0.55 * (1 - THREE.MathUtils.smoothstep(scrollProgress, 0.05, 0.13));
 
   return (
     <group position={[0, 0, -10]}>
@@ -451,57 +642,83 @@ function EntrancePlaza({
         </Text3D>
       </Center>
 
-      {/* Center C-bracket warm-amber (#F5C26B) glowing Portal */}
+      {/* Multi-layered architectural portal: dark anodized monolith + brushed titanium bezel + cove-lit amber arches */}
       <group position={[0, 0, 0]}>
-        <RoundedBox args={[0.7, 4.2, 1.3]} radius={0.22} smoothness={4} position={[-2.05, 2.1, 0]}>
-          <meshStandardMaterial color="#465366" roughness={0.72} metalness={0.12} />
-        </RoundedBox>
-        <RoundedBox args={[0.7, 4.2, 1.3]} radius={0.22} smoothness={4} position={[2.05, 2.1, 0]}>
-          <meshStandardMaterial color="#465366" roughness={0.72} metalness={0.12} />
-        </RoundedBox>
-        <RoundedBox args={[4.8, 0.56, 1.3]} radius={0.18} smoothness={4} position={[0, 4.05, 0]}>
-          <meshStandardMaterial color="#465366" roughness={0.72} metalness={0.12} />
-        </RoundedBox>
+        {/* Outer dark anodized architectural arch */}
+        <mesh geometry={outerShellGeo}>
+          <meshStandardMaterial color="#1b2434" roughness={0.4} metalness={0.45} />
+        </mesh>
 
-        <mesh position={[-1.66, 1.95, 0.55]}>
-          <boxGeometry args={[0.09, 3.8, 0.16]} />
-          <meshStandardMaterial color="#F5C26B" emissive="#F5C26B" emissiveIntensity={1.6} />
+        {/* Protruding brushed titanium inner bezel collar */}
+        <mesh geometry={innerCollarGeo}>
+          <meshStandardMaterial color="#334157" roughness={0.28} metalness={0.68} />
         </mesh>
-        <mesh position={[1.66, 1.95, 0.55]}>
-          <boxGeometry args={[0.09, 3.8, 0.16]} />
-          <meshStandardMaterial color="#F5C26B" emissive="#F5C26B" emissiveIntensity={1.6} />
+
+        {/* Recessed warm-amber cove halo nestled between outer arch and titanium collar */}
+        <mesh geometry={coveLedGeo} position={[0, 0, 0.595]}>
+          <meshStandardMaterial color="#F5C26B" emissive="#F5C26B" emissiveIntensity={1.15} />
         </mesh>
-        <mesh position={[0, 3.8, 0.55]}>
-          <boxGeometry args={[3.4, 0.09, 0.16]} />
-          <meshStandardMaterial color="#F5C26B" emissive="#F5C26B" emissiveIntensity={1.6} />
+        <mesh geometry={coveLedGeo} position={[0, 0, -0.595]}>
+          <meshStandardMaterial color="#F5C26B" emissive="#F5C26B" emissiveIntensity={1.0} />
+        </mesh>
+
+        {/* Recessed illuminated micro-ribs giving architectural depth inside the portal passage */}
+        {[0.44, 0, -0.44].map((rz) => (
+          <mesh key={rz} geometry={tunnelRibGeo} position={[0, 0, rz]}>
+            <meshStandardMaterial color="#F5C26B" emissive="#F5C26B" emissiveIntensity={1.05} />
+          </mesh>
+        ))}
+
+        {/* Anchoring stepped stone plinth shoes + subtle warm threshold strip */}
+        {[-2.06, 2.06].map((px) => (
+          <RoundedBox
+            key={px}
+            args={[0.96, 0.18, 1.48]}
+            radius={0.05}
+            smoothness={4}
+            position={[px, 0.09, 0]}
+          >
+            <meshStandardMaterial color="#131a26" roughness={0.65} metalness={0.25} />
+          </RoundedBox>
+        ))}
+        <mesh position={[0, 0.012, 0]}>
+          <boxGeometry args={[3.36, 0.024, 0.07]} />
+          <meshStandardMaterial color="#F5C26B" emissive="#F5C26B" emissiveIntensity={0.85} />
         </mesh>
 
         {/* Invisible depth-only occluder walls around the gate aperture (blocks corridor outside gate in Z-buffer) */}
         <GateDepthOccluder />
 
-        {/* Subtle vertical vestibule slats dissolving smoothly as camera reaches gate */}
-        {slatOpacity > 0.01 &&
-          [-1.2, -0.8, -0.4, 0, 0.4, 0.8, 1.2].map((sx) => (
-            <mesh key={sx} position={[sx, 1.9, 0.18]} renderOrder={3}>
-              <boxGeometry args={[0.055, 3.7, 0.055]} />
-              <meshStandardMaterial color="#121826" transparent opacity={slatOpacity} />
-            </mesh>
-          ))}
-
-        <pointLight position={[0, 2.2, 2.4]} color="#F5C26B" intensity={10} distance={15} decay={2} />
+        <pointLight position={[0, 3.3, 0.4]} color="#F5C26B" intensity={6} distance={8} decay={2} />
+        <pointLight position={[0, 2.1, 2.3]} color="#F5C26B" intensity={8} distance={14} decay={2} />
       </group>
 
-      {/* Warm-tipped plaza bollards */}
-      {[-2.3, 2.3].map((bx) =>
+      {/* Open-frame architectural lantern bollards matching portal style */}
+      {[-2.2, 2.2].map((bx) =>
         [4.5, 9.5, 14.5, 19.5].map((bz) => (
           <group key={`${bx}-${bz}`} position={[bx, 0, bz]}>
-            <mesh position={[0, 0.34, 0]}>
-              <cylinderGeometry args={[0.055, 0.065, 0.68, 12]} />
-              <meshStandardMaterial color="#1d2636" roughness={0.72} metalness={0.18} />
+            {/* Dark anodized outer U-frame */}
+            <mesh geometry={bollardGeos.outerGeo}>
+              <meshStandardMaterial color="#1b2434" roughness={0.38} metalness={0.5} />
             </mesh>
-            <mesh position={[0, 0.62, 0]}>
-              <cylinderGeometry args={[0.058, 0.058, 0.12, 12]} />
-              <meshStandardMaterial color="#F5C26B" emissive="#F5C26B" emissiveIntensity={1.35} />
+            {/* Recessed warm-amber (#F5C26B) glowing inner cove */}
+            <mesh geometry={bollardGeos.ledGeo}>
+              <meshStandardMaterial color="#F5C26B" emissive="#F5C26B" emissiveIntensity={1.85} />
+            </mesh>
+            {/* Inner dark anodized trim framing the open hollow center */}
+            <mesh geometry={bollardGeos.innerTrimGeo}>
+              <meshStandardMaterial color="#1b2434" roughness={0.42} metalness={0.45} />
+            </mesh>
+            {/* Soft warm amber light spill on the floor around the bollard */}
+            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]}>
+              <planeGeometry args={[1.35, 1.35]} />
+              <meshBasicMaterial
+                map={warmSpillTex}
+                transparent
+                opacity={0.9}
+                depthWrite={false}
+                blending={THREE.AdditiveBlending}
+              />
             </mesh>
           </group>
         ))
@@ -1044,9 +1261,9 @@ function PlazaFloor({
         ref={matRef}
         map={colorMap}
         roughnessMap={roughnessMap}
-        blur={[300, 90]}
-        resolution={512}
-        mixBlur={0.86}
+        blur={[200, 60]}
+        resolution={1024}
+        mixBlur={0.68}
         mixStrength={16}
         roughness={0.82}
         depthScale={0.9}
@@ -1076,13 +1293,13 @@ function GateDepthOccluder() {
         <planeGeometry args={[120, 36.2]} />
         <meshBasicMaterial colorWrite={false} depthWrite side={THREE.DoubleSide} />
       </mesh>
-      {/* Left of gate opening (x: -61.66 .. -1.66, y: 0 .. 3.8) */}
-      <mesh position={[-31.66, 1.9, 0]} renderOrder={1}>
+      {/* Left of gate opening (x: -61.68 .. -1.68, y: 0 .. 3.8) */}
+      <mesh position={[-31.68, 1.9, 0]} renderOrder={1}>
         <planeGeometry args={[60, 3.8]} />
         <meshBasicMaterial colorWrite={false} depthWrite side={THREE.DoubleSide} />
       </mesh>
-      {/* Right of gate opening (x: 1.66 .. 61.66, y: 0 .. 3.8) */}
-      <mesh position={[31.66, 1.9, 0]} renderOrder={1}>
+      {/* Right of gate opening (x: 1.68 .. 61.68, y: 0 .. 3.8) */}
+      <mesh position={[31.68, 1.9, 0]} renderOrder={1}>
         <planeGeometry args={[60, 3.8]} />
         <meshBasicMaterial colorWrite={false} depthWrite side={THREE.DoubleSide} />
       </mesh>
@@ -1148,7 +1365,7 @@ export function WalkthroughScene({
       <CameraRig scrollProgress={scrollProgress} reducedMotion={reducedMotion} isMobile={isMobile} />
 
       <PlazaFloor nightMix={nightMix} lightweight={isMobile || reducedMotion} />
-      <EntrancePlaza isMobile={isMobile} scrollProgress={scrollProgress} />
+      <EntrancePlaza isMobile={isMobile} />
       <InteriorPortalClip>
         <CribColonnade nightMix={nightMix} visible />
         <AboutHall reducedMotion={reducedMotion} isMobile={isMobile} />

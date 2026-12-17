@@ -21,8 +21,8 @@
   --fs-sm: 0.875rem;       /* 14px */
   --fs-base: 1rem;         /* 16px */
   --fs-lg: 1.25rem;        /* 20px */
-  --fs-xl: clamp(1.65rem, 2.6vw, 2.25rem);
-  --fs-2xl: clamp(2rem, 4vw, 3.35rem);
+  --fs-xl: clamp(1.45rem, min(2.6vw, 4.2dvh), 2.25rem);
+  --fs-2xl: clamp(1.8rem, min(3.75vw, 5.75dvh), 3.35rem);
 }
 
 *,
@@ -79,7 +79,7 @@ a:focus-visible {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 20px 32px;
+  padding: clamp(12px, 1.9dvh, 20px) clamp(16px, 2.2vw, 32px);
 }
 
 .hud-top {
@@ -88,7 +88,7 @@ a:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: clamp(8px, 1.2vw, 16px);
 }
 
 .hud-brand,
@@ -116,6 +116,8 @@ a:focus-visible {
   min-height: 44px;
   border-radius: 999px;
   padding: 8px 16px;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
   transition: border-color 0.18s ease, background-color 0.18s ease;
 }
@@ -144,6 +146,7 @@ a:focus-visible {
   gap: 4px;
   border-radius: 999px;
   padding: 4px;
+  flex-shrink: 0;
 }
 
 .hud-nav-btn {
@@ -156,6 +159,7 @@ a:focus-visible {
   min-height: 36px;
   padding: 7px 13px;
   border-radius: 999px;
+  white-space: nowrap;
   cursor: pointer;
   transition: color 0.18s ease, background-color 0.18s ease;
 }
@@ -175,6 +179,7 @@ a:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
 }
 
 .hud-btn,
@@ -187,6 +192,8 @@ a:focus-visible {
   padding: 8px 16px;
   font-size: var(--fs-sm);
   font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
   transition: border-color 0.18s ease, background-color 0.18s ease;
 }
@@ -214,9 +221,9 @@ a:focus-visible {
 /* Right-Edge Vertical Minimap (min 12px legible text) */
 .elevation-rail {
   position: fixed;
-  right: 18px;
-  top: 112px;
-  bottom: 92px;
+  right: clamp(12px, 1.4vw, 18px);
+  top: clamp(74px, 11dvh, 112px);
+  bottom: clamp(68px, 10dvh, 92px);
   width: 40px;
   z-index: 22;
   display: flex;
@@ -258,34 +265,34 @@ a:focus-visible {
   white-space: nowrap;
 }
 
-/* Hero Dusk Scrims for WCAG AA contrast */
+/* Hero Dusk Scrims for WCAG AA contrast without darkening mid-left 3D monument */
 .hero-scrim {
   position: fixed;
   inset: 0;
   z-index: 19;
   pointer-events: none;
   background:
-    linear-gradient(108deg, rgba(11, 15, 23, 0.78) 0%, rgba(11, 15, 23, 0.44) 46%, rgba(11, 15, 23, 0) 76%),
-    linear-gradient(to top, rgba(11, 15, 23, 0.84) 0%, rgba(11, 15, 23, 0.35) 18%, rgba(11, 15, 23, 0) 36%);
+    radial-gradient(ellipse 54% 40% at 18% 20%, rgba(11, 15, 23, 0.82) 0%, rgba(11, 15, 23, 0.42) 52%, rgba(11, 15, 23, 0) 78%),
+    linear-gradient(to top, rgba(11, 15, 23, 0.84) 0%, rgba(11, 15, 23, 0.34) 17%, rgba(11, 15, 23, 0) 34%);
 }
 
 /* ZONE 01: HOME */
 .open-hero {
   position: fixed;
-  top: 96px;
-  left: 36px;
+  top: clamp(72px, 9.5dvh, 96px);
+  left: clamp(20px, 2.5vw, 36px);
   z-index: 21;
-  max-width: 620px;
+  max-width: min(620px, 48vw);
   pointer-events: auto;
 }
 
 .hero-proof-eyebrow {
   display: inline-block;
   font-family: 'JetBrains Mono', monospace;
-  font-size: var(--fs-xs);
+  font-size: clamp(0.6875rem, 1.35dvh, 0.75rem);
   letter-spacing: 0.08em;
   color: var(--accent);
-  margin-bottom: 12px;
+  margin-bottom: clamp(6px, 1.1dvh, 12px);
 }
 
 .open-hero-title {
@@ -298,10 +305,10 @@ a:focus-visible {
 }
 
 .open-hero-sub {
-  margin: 14px 0 22px;
+  margin: clamp(8px, 1.35dvh, 14px) 0 clamp(12px, 2dvh, 22px);
   max-width: 520px;
-  font-size: var(--fs-base);
-  line-height: 1.6;
+  font-size: clamp(0.875rem, 1.95dvh, 1rem);
+  line-height: 1.55;
   color: var(--text-secondary);
 }
 
@@ -373,8 +380,8 @@ a:focus-visible {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 24px;
-  padding-inline: 8px;
+  gap: clamp(14px, 2vw, 24px);
+  padding-inline: 4px;
   pointer-events: auto;
 }
 
@@ -393,7 +400,7 @@ a:focus-visible {
 .hero-meta-cols {
   display: flex;
   align-items: flex-end;
-  gap: 32px;
+  gap: clamp(16px, 2.3vw, 32px);
 }
 
 .hero-meta-cols > div {
@@ -448,11 +455,11 @@ a:focus-visible {
 
 .hall-right-panel {
   position: fixed;
-  right: 60px;
-  top: 50%;
+  right: clamp(28px, 4vw, 60px);
+  top: calc(50% + 16px);
   transform: translateY(-50%);
   width: min(46vw, 560px);
-  max-height: 76vh;
+  max-height: calc(100dvh - 120px);
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
@@ -464,11 +471,11 @@ a:focus-visible {
 
 .hall-left-spotlight {
   position: fixed;
-  left: 36px;
-  top: 50%;
+  left: clamp(20px, 2.5vw, 36px);
+  top: calc(50% + 16px);
   transform: translateY(-50%);
   width: min(46vw, 560px);
-  max-height: 76vh;
+  max-height: calc(100dvh - 120px);
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
@@ -484,8 +491,8 @@ a:focus-visible {
 
 .hall-left-panel {
   position: fixed;
-  left: 36px;
-  top: 108px;
+  left: clamp(20px, 2.5vw, 36px);
+  top: clamp(74px, 10.5dvh, 108px);
   width: min(35vw, 410px);
   z-index: 22;
   pointer-events: auto;
@@ -770,10 +777,13 @@ a:focus-visible {
 .contact-terrace-overlay {
   position: fixed;
   left: 50%;
-  top: 50%;
+  top: calc(50% + 8px);
   transform: translate(-50%, -50%);
   z-index: 22;
   width: min(86vw, 600px);
+  max-height: calc(100dvh - 136px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   text-align: center;
   pointer-events: auto;
   background: rgba(11, 15, 23, 0.56);
@@ -1002,9 +1012,15 @@ a:focus-visible {
 .cv-header {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 16px;
   margin-bottom: 18px;
-  padding-right: 52px;
+  padding-right: 56px;
+}
+
+.cv-download-btn {
+  flex-shrink: 0;
 }
 
 .cv-name {
@@ -1303,10 +1319,47 @@ a:focus-visible {
   }
 }
 
-/* Compact sound label & status pill on mid-size screens (matching krupowies.com) */
-@media (max-width: 1240px) {
+/* Keep full top bar visible on standard/office laptops (1131px - 1360px) with compact spacing */
+@media (max-width: 1360px) and (min-width: 1021px) {
+  .hud-brand {
+    min-height: 40px;
+    padding: 6px 13px;
+    gap: 8px;
+  }
+
+  .hud-name {
+    font-size: 0.8125rem;
+  }
+
+  .hud-nav {
+    gap: 2px;
+    padding: 3px;
+  }
+
+  .hud-nav-btn {
+    min-height: 34px;
+    padding: 6px 9px;
+    font-size: 0.6875rem;
+    letter-spacing: 0.02em;
+  }
+
+  .hud-actions {
+    gap: 6px;
+  }
+
+  .hud-btn,
+  .hud-status-pill {
+    min-height: 40px;
+    padding: 6px 12px;
+    gap: 6px;
+    font-size: 0.8125rem;
+  }
+}
+
+/* Compact sound label on narrower desktop windows before hiding status pill */
+@media (max-width: 1130px) and (min-width: 1021px) {
   .sound-toggle {
-    padding: 8px 12px;
+    padding: 6px 11px;
   }
 
   .sound-label {
@@ -1317,9 +1370,50 @@ a:focus-visible {
     clip: rect(0, 0, 0, 0);
     white-space: nowrap;
   }
+}
 
+@media (max-width: 1060px) and (min-width: 1021px) {
   .hud-status-pill {
     display: none;
+  }
+}
+
+/* Compact spacing for shorter laptop viewports (e.g. 1280x720, 1366x768, 150% Windows scaling) */
+@media (max-height: 780px) and (min-width: 901px) {
+  .open-hero {
+    top: clamp(66px, 8.8dvh, 88px);
+  }
+
+  .open-hero-sub {
+    line-height: 1.48;
+  }
+
+  .hero-cta-group .btn-accent-primary,
+  .hero-cta-group .btn-glass-secondary {
+    min-height: 40px;
+    padding: 8px 18px;
+  }
+
+  .hero-pillars {
+    font-size: 0.8125rem;
+    gap: 3px;
+  }
+
+  .hero-scroll-cta {
+    min-height: 40px;
+    padding: 6px 14px;
+  }
+
+  .hall-right-panel,
+  .hall-left-spotlight,
+  .hall-left-panel,
+  .contact-terrace-overlay {
+    padding: 22px 24px;
+  }
+
+  .hall-body,
+  .contact-sub {
+    margin-bottom: 16px;
   }
 }
 

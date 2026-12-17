@@ -46,13 +46,15 @@ export const PROFILE = {
   phone: '0304 0052404',
   linkedin: 'https://www.linkedin.com/in/muhammad-usman-siddiqui-0300d',
   github: 'https://github.com/usmansiddiqui12321',
+  cvPdf: './M-Usman-siddiqui-cv.pdf',
+  cvFileName: 'M-Usman-siddiqui-cv.pdf',
   summary:
-    'Software Engineer Level 2 with 3+ years of production experience shipping end-to-end mobile applications (6+ live apps across iOS and Android) and transitioning into Generative AI and Agentic AI engineering. Combines strong product engineering in Flutter, Dart, RESTful APIs, Firebase, and real-time sockets with hands-on skills in Python, LangChain, Retrieval-Augmented Generation (RAG), LLM tool calling, and conversational memory systems.',
+    'Software Engineer Level 2 with 3+ years of production experience shipping end-to-end mobile applications (10+ live apps across iOS and Android) and transitioning into Generative AI and Agentic AI engineering. Combines strong product engineering in Flutter, Dart, RESTful APIs, Firebase, and real-time sockets with hands-on skills in Python, LangChain, Retrieval-Augmented Generation (RAG), LLM tool calling, and conversational memory systems.',
 };
 
 export const ABOUT_METRICS = [
   { value: '3+ Yrs', label: 'Production Experience' },
-  { value: '6+ Apps', label: 'Live on Stores' },
+  { value: '10+ Apps', label: 'Live on Stores' },
   { value: 'Level 2', label: 'SE at Jumppace' },
   { value: '3.01', label: 'BSCS GPA (UBIT)' },
 ];
