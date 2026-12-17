@@ -7,6 +7,12 @@ interface PlazaTextureSet {
 
 let cachedPlaza: PlazaTextureSet | null = null;
 
+export function refreshPlazaTextures(): void {
+  if (!cachedPlaza) return;
+  cachedPlaza.colorMap.needsUpdate = true;
+  cachedPlaza.roughnessMap.needsUpdate = true;
+}
+
 function hash2d(x: number, y: number): number {
   const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
   return n - Math.floor(n);

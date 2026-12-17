@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Lenis from 'lenis';
 import { ExperienceItem, ProjectItem } from './data/portfolio';
 import { WalkthroughScene } from './three/WalkthroughScene';
@@ -27,6 +27,7 @@ export function App() {
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [sceneReady, setSceneReady] = useState(false);
   const lastZoneIndexRef = useRef(0);
+  const scrollProgressRef = useRef(0);
   const lenisRef = useRef<Lenis | null>(null);
 
   const modalOpen = Boolean(selectedProject || selectedExperience || cvOpen);
@@ -76,6 +77,7 @@ export function App() {
       const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
       if (maxScroll <= 0) return;
       const progress = Math.min(1, Math.max(0, window.scrollY / maxScroll));
+      scrollProgressRef.current = progress;
       setScrollProgress(progress);
       soundEngine.updateScroll(progress);
 
@@ -141,27 +143,35 @@ export function App() {
     setSoundEnabled(next);
   };
 
+  const handleSceneReady = useCallback(() => setSceneReady(true), []);
+
+  const handleSelectProject = useCallback((project: ProjectItem) => {
+    soundEngine.playOpen();
+    setSelectedProject(project);
+  }, []);
+
+  const handleSelectExperience = useCallback((exp: ExperienceItem) => {
+    soundEngine.playOpen();
+    setSelectedExperience(exp);
+  }, []);
+
+  const handleOpenContact = useCallback(() => {
+    soundEngine.playOpen();
+    setCvOpen(true);
+  }, []);
+
   return (
     <div className="app-shell">
       <Preloader ready={sceneReady} />
       <div className="canvas-stage">
         <WalkthroughScene
-          scrollProgress={scrollProgress}
+          scrollProgressRef={scrollProgressRef}
           reducedMotion={reducedMotion}
           isMobile={isMobile}
-          onSceneReady={() => setSceneReady(true)}
-          onSelectProject={(project) => {
-            soundEngine.playOpen();
-            setSelectedProject(project);
-          }}
-          onSelectExperience={(exp) => {
-            soundEngine.playOpen();
-            setSelectedExperience(exp);
-          }}
-          onOpenContact={() => {
-            soundEngine.playOpen();
-            setCvOpen(true);
-          }}
+          onSceneReady={handleSceneReady}
+          onSelectProject={handleSelectProject}
+          onSelectExperience={handleSelectExperience}
+          onOpenContact={handleOpenContact}
         />
       </div>
 

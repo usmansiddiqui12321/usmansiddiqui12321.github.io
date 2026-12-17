@@ -4,6 +4,15 @@ import { ExperienceItem, ProjectItem } from '../data/portfolio';
 const screenCache = new Map<string, THREE.CanvasTexture>();
 const expBoardCache = new Map<string, THREE.CanvasTexture>();
 
+export function refreshExhibitionTextures(): void {
+  screenCache.forEach((tex) => {
+    tex.needsUpdate = true;
+  });
+  expBoardCache.forEach((tex) => {
+    tex.needsUpdate = true;
+  });
+}
+
 export function createAppScreenTexture(project: ProjectItem, index: number): THREE.CanvasTexture {
   const cached = screenCache.get(project.id);
   if (cached) return cached;

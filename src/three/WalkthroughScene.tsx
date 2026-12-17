@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { memo, MutableRefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import {
   Center,
@@ -19,12 +19,16 @@ import {
   PROJECTS,
   ProjectItem,
 } from '../data/portfolio';
-import { createAppScreenTexture, createExperienceBoardTexture } from './createExhibitionTexture';
-import { createPlazaTextures } from './createPlazaTextures';
+import {
+  createAppScreenTexture,
+  createExperienceBoardTexture,
+  refreshExhibitionTextures,
+} from './createExhibitionTexture';
+import { createPlazaTextures, refreshPlazaTextures } from './createPlazaTextures';
 import { soundEngine } from '../audio/soundEngine';
 
 interface WalkthroughSceneProps {
-  scrollProgress: number;
+  scrollProgressRef: MutableRefObject<number>;
   reducedMotion: boolean;
   isMobile: boolean;
   onSceneReady?: () => void;
@@ -34,6 +38,11 @@ interface WalkthroughSceneProps {
 }
 
 const FONT_DATA = helvetikerBold as unknown as FontData;
+const REFLECTOR_BLUR: [number, number] = [180, 54];
+
+function getNightMix(scrollProgress: number): number {
+  return THREE.MathUtils.smoothstep(scrollProgress, 0.05, 0.85);
+}
 
 /* Builds a clean rounded-rectangle 3D slab via 2D Shape extrusion (prevents RoundedBox Z-folding on thin objects) */
 function createRoundedSlabGeometry(
@@ -236,8 +245,8 @@ function createSmoothPortalGeometries() {
     rIn: 0.7,
     depth: 1.18,
     bevel: 0.06,
-    bevelSegments: 8,
-    curveSegments: 48,
+    bevelSegments: 4,
+    curveSegments: 24,
   });
 
   const innerCollarGeo = createPortalArchGeometry({
@@ -249,8 +258,8 @@ function createSmoothPortalGeometries() {
     rIn: 0.62,
     depth: 1.28,
     bevel: 0.028,
-    bevelSegments: 5,
-    curveSegments: 48,
+    bevelSegments: 3,
+    curveSegments: 24,
   });
 
   const coveLedGeo = createPortalArchGeometry({
@@ -263,7 +272,7 @@ function createSmoothPortalGeometries() {
     depth: 0.03,
     bevel: 0.004,
     bevelSegments: 2,
-    curveSegments: 48,
+    curveSegments: 24,
   });
 
   const tunnelRibGeo = createPortalArchGeometry({
@@ -276,7 +285,7 @@ function createSmoothPortalGeometries() {
     depth: 0.032,
     bevel: 0.005,
     bevelSegments: 2,
-    curveSegments: 48,
+    curveSegments: 24,
   });
 
   return { outerShellGeo, innerCollarGeo, coveLedGeo, tunnelRibGeo };
@@ -326,7 +335,10 @@ function createBollardGeometries() {
   return { outerGeo, ledGeo, innerTrimGeo };
 }
 
+let cachedWarmSpillTex: THREE.CanvasTexture | null = null;
+
 function createWarmSpillTexture() {
+  if (cachedWarmSpillTex) return cachedWarmSpillTex;
   const canvas = document.createElement('canvas');
   canvas.width = 128;
   canvas.height = 128;
@@ -342,11 +354,24 @@ function createWarmSpillTexture() {
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.needsUpdate = true;
+  cachedWarmSpillTex = tex;
   return tex;
 }
 
+function refreshWarmSpillTexture(): void {
+  if (cachedWarmSpillTex) {
+    cachedWarmSpillTex.needsUpdate = true;
+  }
+}
+
 /* Smooth Dusk (#1d283a -> #394b66) to Night (#0B0F17) sky shader with soft circular stars */
-function SkyDome({ nightMix, reducedMotion }: { nightMix: number; reducedMotion: boolean }) {
+function SkyDome({
+  scrollProgressRef,
+  reducedMotion,
+}: {
+  scrollProgressRef: MutableRefObject<number>;
+  reducedMotion: boolean;
+}) {
   const skyMaterial = useMemo(
     () =>
       new THREE.ShaderMaterial({
@@ -436,6 +461,7 @@ function SkyDome({ nightMix, reducedMotion }: { nightMix: number; reducedMotion:
   );
 
   useFrame((_, delta) => {
+    const nightMix = getNightMix(scrollProgressRef.current);
     if (!reducedMotion) {
       skyMaterial.uniforms.uTime.value += delta;
     }
@@ -454,7 +480,7 @@ function SkyDome({ nightMix, reducedMotion }: { nightMix: number; reducedMotion:
 }
 
 /* Smooth continuous fog & lighting interpolation from Dusk -> #0B0F17 Night */
-function AtmosphereController({ nightMix }: { nightMix: number }) {
+function AtmosphereController({ scrollProgressRef }: { scrollProgressRef: MutableRefObject<number> }) {
   const { scene } = useThree();
   const fogDusk = useMemo(() => new THREE.Color('#273346'), []);
   const fogNight = useMemo(() => new THREE.Color('#0B0F17'), []);
@@ -464,6 +490,7 @@ function AtmosphereController({ nightMix }: { nightMix: number }) {
   const dirRef = useRef<THREE.DirectionalLight>(null);
 
   useFrame((_, delta) => {
+    const nightMix = getNightMix(scrollProgressRef.current);
     currentFog.copy(fogDusk).lerp(fogNight, nightMix);
     if (scene.fog && scene.fog instanceof THREE.Fog) {
       scene.fog.color.lerp(currentFog, Math.min(1, delta * 4));
@@ -489,11 +516,11 @@ function AtmosphereController({ nightMix }: { nightMix: number }) {
 }
 
 function CameraRig({
-  scrollProgress,
+  scrollProgressRef,
   reducedMotion,
   isMobile,
 }: {
-  scrollProgress: number;
+  scrollProgressRef: MutableRefObject<number>;
   reducedMotion: boolean;
   isMobile: boolean;
 }) {
@@ -527,10 +554,11 @@ function CameraRig({
 
   const targetPos = useRef(new THREE.Vector3(0, 2.25, 19.0));
   const lookTarget = useRef(new THREE.Vector3(0, 2.5, -10));
+  const desiredLookVec = useRef(new THREE.Vector3());
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05);
-    const t = THREE.MathUtils.clamp(scrollProgress, 0, 0.999);
+    const t = THREE.MathUtils.clamp(scrollProgressRef.current, 0, 0.999);
     const aheadT = THREE.MathUtils.clamp(t + 0.06, 0, 1);
 
     // Dynamically widen FOV on portrait mobile & narrower desktop viewports so monument & phones never clip sideways
@@ -572,7 +600,8 @@ function CameraRig({
     const desiredLookY = baseLookY + mobileYShift;
     const desiredLookZ = isEnd ? -194 : lookOnCurve.z - 8;
 
-    lookTarget.current.lerp(new THREE.Vector3(desiredLookX, desiredLookY, desiredLookZ), damp);
+    desiredLookVec.current.set(desiredLookX, desiredLookY, desiredLookZ);
+    lookTarget.current.lerp(desiredLookVec.current, damp);
     camera.lookAt(lookTarget.current);
   });
 
@@ -727,7 +756,15 @@ function EntrancePlaza({ isMobile }: { isMobile: boolean }) {
   );
 }
 
-function CribColonnade({ nightMix, visible }: { nightMix: number; visible: boolean }) {
+function CribColonnade({
+  scrollProgressRef,
+  visible,
+}: {
+  scrollProgressRef: MutableRefObject<number>;
+  visible: boolean;
+}) {
+  const finsRef = useRef<THREE.InstancedMesh>(null);
+
   const ribs = useMemo(() => {
     const arr: number[] = [];
     for (let z = -22; z >= -176; z -= 8) arr.push(z);
@@ -756,52 +793,80 @@ function CribColonnade({ nightMix, visible }: { nightMix: number; visible: boole
     []
   );
 
-  if (!visible) return null;
+  const finGeo = useMemo(() => new THREE.BoxGeometry(0.24, 8.4, 0.44), []);
+  const finMat = useMemo(
+    () => new THREE.MeshStandardMaterial({ color: '#121826', roughness: 0.78, metalness: 0.14 }),
+    []
+  );
+  const ribMat = useMemo(
+    () => new THREE.MeshStandardMaterial({ color: '#2f3a4d', roughness: 0.75, metalness: 0.12 }),
+    []
+  );
+  const ledMat = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: '#F5C26B',
+        emissive: '#F5C26B',
+        emissiveIntensity: 1.25,
+      }),
+    []
+  );
+  const ceilingLedMat = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: '#F5C26B',
+        emissive: '#F5C26B',
+        emissiveIntensity: 1.06,
+      }),
+    []
+  );
 
-  const emissiveStrength = THREE.MathUtils.lerp(1.25, 1.9, nightMix);
+  useEffect(() => {
+    if (!finsRef.current) return;
+    const dummy = new THREE.Object3D();
+    let idx = 0;
+    fins.forEach((z) => {
+      dummy.position.set(-7.0, 4.2, z);
+      dummy.updateMatrix();
+      finsRef.current!.setMatrixAt(idx++, dummy.matrix);
+
+      dummy.position.set(7.0, 4.2, z);
+      dummy.updateMatrix();
+      finsRef.current!.setMatrixAt(idx++, dummy.matrix);
+    });
+    finsRef.current.instanceMatrix.needsUpdate = true;
+  }, [fins]);
+
+  useFrame(() => {
+    const emissiveStrength = THREE.MathUtils.lerp(1.25, 1.9, getNightMix(scrollProgressRef.current));
+    ledMat.emissiveIntensity = emissiveStrength;
+    ceilingLedMat.emissiveIntensity = emissiveStrength * 0.85;
+  });
+
+  if (!visible) return null;
 
   return (
     <group>
-      {fins.map((z) => (
-        <group key={z} position={[0, 0, z]}>
-          <mesh position={[-7.0, 4.2, 0]}>
-            <boxGeometry args={[0.24, 8.4, 0.44]} />
-            <meshStandardMaterial color="#121826" roughness={0.78} metalness={0.14} />
-          </mesh>
-          <mesh position={[7.0, 4.2, 0]}>
-            <boxGeometry args={[0.24, 8.4, 0.44]} />
-            <meshStandardMaterial color="#121826" roughness={0.78} metalness={0.14} />
-          </mesh>
-        </group>
-      ))}
+      <instancedMesh ref={finsRef} args={[finGeo, finMat, fins.length * 2]} frustumCulled={false} />
 
       <mesh position={[0, 7.65, -98]}>
         <boxGeometry args={[1.45, 0.35, 162]} />
         <meshStandardMaterial color="#1a2232" roughness={0.8} metalness={0.1} />
       </mesh>
-      <mesh position={[0, 7.46, -98]}>
+      <mesh position={[0, 7.46, -98]} material={ceilingLedMat}>
         <boxGeometry args={[0.07, 0.04, 162]} />
-        <meshStandardMaterial color="#F5C26B" emissive="#F5C26B" emissiveIntensity={emissiveStrength * 0.85} />
       </mesh>
 
       {ribs.map((z) => (
         <group key={z} position={[0, 0, z]}>
           <group position={[-6.22, 0, 0]}>
-            <mesh geometry={ribGeo}>
-              <meshStandardMaterial color="#2f3a4d" roughness={0.75} metalness={0.12} />
-            </mesh>
-            <mesh geometry={ledGeo}>
-              <meshStandardMaterial color="#F5C26B" emissive="#F5C26B" emissiveIntensity={emissiveStrength} />
-            </mesh>
+            <mesh geometry={ribGeo} material={ribMat} />
+            <mesh geometry={ledGeo} material={ledMat} />
           </group>
 
           <group position={[6.22, 0, 0]} scale={[-1, 1, 1]}>
-            <mesh geometry={ribGeo}>
-              <meshStandardMaterial color="#2f3a4d" roughness={0.75} metalness={0.12} />
-            </mesh>
-            <mesh geometry={ledGeo}>
-              <meshStandardMaterial color="#F5C26B" emissive="#F5C26B" emissiveIntensity={emissiveStrength} />
-            </mesh>
+            <mesh geometry={ribGeo} material={ribMat} />
+            <mesh geometry={ledGeo} material={ledMat} />
           </group>
         </group>
       ))}
@@ -916,6 +981,10 @@ function ExpertiseHall({ reducedMotion, isMobile }: { reducedMotion: boolean; is
 function ExperienceHall({ onSelectExperience }: { onSelectExperience: (e: ExperienceItem) => void }) {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const boardGeo = useMemo(() => createRoundedSlabGeometry(2.06, 3.56, 0.09, 0.12, 0.012), []);
+  const textures = useMemo(
+    () => EXPERIENCE.map((exp, idx) => createExperienceBoardTexture(exp, idx)),
+    []
+  );
 
   return (
     <group>
@@ -933,7 +1002,7 @@ function ExperienceHall({ onSelectExperience }: { onSelectExperience: (e: Experi
       </Text>
 
       {EXPERIENCE.map((exp, idx) => {
-        const tex = createExperienceBoardTexture(exp, idx);
+        const tex = textures[idx];
         const z = -95 - idx * 6.2;
         const isHovered = hoveredIdx === idx;
         return (
@@ -1003,6 +1072,10 @@ function SelectedWorkGallery({ onSelectProject }: { onSelectProject: (p: Project
   const phoneBodyGeo = useMemo(() => createRoundedSlabGeometry(1.92, 4.02, 0.24, 0.16, 0.014), []);
   const phoneBezelGeo = useMemo(() => createRoundedSlabGeometry(1.82, 3.92, 0.2, 0.02, 0.004), []);
   const cameraPlateauGeo = useMemo(() => createRoundedSlabGeometry(1.72, 0.88, 0.16, 0.07, 0.01), []);
+  const textures = useMemo(
+    () => PROJECTS.map((project, idx) => createAppScreenTexture(project, idx)),
+    []
+  );
 
   return (
     <group>
@@ -1020,7 +1093,7 @@ function SelectedWorkGallery({ onSelectProject }: { onSelectProject: (p: Project
       </Text>
 
       {PROJECTS.map((project, idx) => {
-        const tex = createAppScreenTexture(project, idx);
+        const tex = textures[idx];
         const isLeft = idx % 2 === 0;
         const x = isLeft ? -2.95 : 2.95;
         const rotY = isLeft ? 0.36 : -0.36;
@@ -1219,23 +1292,23 @@ function ContactTerrace({ onOpenContact }: { onOpenContact: () => void }) {
 }
 
 function PlazaFloor({
-  nightMix,
+  scrollProgressRef,
   lightweight,
 }: {
-  nightMix: number;
+  scrollProgressRef: MutableRefObject<number>;
   lightweight: boolean;
 }) {
   const { colorMap, roughnessMap } = useMemo(() => createPlazaTextures(), []);
   const duskColor = useMemo(() => new THREE.Color('#2c384b'), []);
   const nightColor = useMemo(() => new THREE.Color('#0E131D'), []);
+  const targetColor = useMemo(() => new THREE.Color('#2c384b'), []);
   const matRef = useRef<any>(null);
 
   useFrame((_, delta) => {
     if (!matRef.current) return;
-    matRef.current.color.lerp(
-      duskColor.clone().lerp(nightColor, nightMix),
-      Math.min(1, delta * 4)
-    );
+    const nightMix = getNightMix(scrollProgressRef.current);
+    targetColor.copy(duskColor).lerp(nightColor, nightMix);
+    matRef.current.color.lerp(targetColor, Math.min(1, delta * 4));
   });
 
   if (lightweight) {
@@ -1261,9 +1334,9 @@ function PlazaFloor({
         ref={matRef}
         map={colorMap}
         roughnessMap={roughnessMap}
-        blur={[200, 60]}
-        resolution={1024}
-        mixBlur={0.68}
+        blur={REFLECTOR_BLUR}
+        resolution={512}
+        mixBlur={0.72}
         mixStrength={16}
         roughness={0.82}
         depthScale={0.9}
@@ -1310,10 +1383,13 @@ function GateDepthOccluder() {
 /* Renders interior meshes after the depth-only gate occluder while camera is outside (z > -9.6) */
 function InteriorPortalClip({ children }: { children: React.ReactNode }) {
   const groupRef = useRef<THREE.Group>(null);
+  const lastClipped = useRef<boolean | null>(null);
 
   useFrame(({ camera }) => {
     if (!groupRef.current) return;
     const clipped = camera.position.z > -9.6;
+    if (clipped === lastClipped.current) return;
+    lastClipped.current = clipped;
     const nextOrder = clipped ? 2 : 0;
 
     groupRef.current.traverse((obj) => {
@@ -1328,8 +1404,8 @@ function InteriorPortalClip({ children }: { children: React.ReactNode }) {
   return <group ref={groupRef}>{children}</group>;
 }
 
-export function WalkthroughScene({
-  scrollProgress,
+export const WalkthroughScene = memo(function WalkthroughScene({
+  scrollProgressRef,
   reducedMotion,
   isMobile,
   onSceneReady,
@@ -1337,14 +1413,36 @@ export function WalkthroughScene({
   onSelectExperience,
   onOpenContact,
 }: WalkthroughSceneProps) {
-  // Continuous smooth dusk-to-night progression across the entire corridor (no abrupt snap)
-  const nightMix = THREE.MathUtils.smoothstep(scrollProgress, 0.05, 0.85);
+  const canvasCleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      canvasCleanupRef.current?.();
+      canvasCleanupRef.current = null;
+    };
+  }, []);
 
   return (
     <Canvas
-      dpr={isMobile ? [1, 1.25] : [1, 2]}
+      dpr={isMobile ? [1, 1.25] : [1, 1.5]}
       camera={{ position: [0, 2.25, 19.0], fov: 46, near: 0.1, far: 280 }}
-      onCreated={() => {
+      onCreated={({ gl }) => {
+        const dom = gl.domElement;
+        const onContextLost = (e: Event) => {
+          e.preventDefault();
+        };
+        const onContextRestored = () => {
+          refreshExhibitionTextures();
+          refreshPlazaTextures();
+          refreshWarmSpillTexture();
+        };
+        dom.addEventListener('webglcontextlost', onContextLost, false);
+        dom.addEventListener('webglcontextrestored', onContextRestored, false);
+        canvasCleanupRef.current = () => {
+          dom.removeEventListener('webglcontextlost', onContextLost, false);
+          dom.removeEventListener('webglcontextrestored', onContextRestored, false);
+        };
+
         // Wait two frames so shaders, Text3D, and procedural textures finish initial upload
         requestAnimationFrame(() => {
           requestAnimationFrame(() => {
@@ -1360,14 +1458,18 @@ export function WalkthroughScene({
         toneMappingExposure: 1.05,
       }}
     >
-      <SkyDome nightMix={nightMix} reducedMotion={reducedMotion} />
-      <AtmosphereController nightMix={nightMix} />
-      <CameraRig scrollProgress={scrollProgress} reducedMotion={reducedMotion} isMobile={isMobile} />
+      <SkyDome scrollProgressRef={scrollProgressRef} reducedMotion={reducedMotion} />
+      <AtmosphereController scrollProgressRef={scrollProgressRef} />
+      <CameraRig
+        scrollProgressRef={scrollProgressRef}
+        reducedMotion={reducedMotion}
+        isMobile={isMobile}
+      />
 
-      <PlazaFloor nightMix={nightMix} lightweight={isMobile || reducedMotion} />
+      <PlazaFloor scrollProgressRef={scrollProgressRef} lightweight={isMobile || reducedMotion} />
       <EntrancePlaza isMobile={isMobile} />
       <InteriorPortalClip>
-        <CribColonnade nightMix={nightMix} visible />
+        <CribColonnade scrollProgressRef={scrollProgressRef} visible />
         <AboutHall reducedMotion={reducedMotion} isMobile={isMobile} />
         <ExpertiseHall reducedMotion={reducedMotion} isMobile={isMobile} />
         <ExperienceHall onSelectExperience={onSelectExperience} />
@@ -1376,4 +1478,4 @@ export function WalkthroughScene({
       </InteriorPortalClip>
     </Canvas>
   );
-}
+});
